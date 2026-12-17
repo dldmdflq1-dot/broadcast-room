@@ -91,7 +91,7 @@ label{font-weight:700;display:block;margin:14px 0 6px}
       <label>방송 제목 (무슨 교육인지)</label>
       <input id="fTitle" placeholder="예: 디지털 성폭력 예방 교육">
       <label>방송 예정 날짜</label>
-      <input id="fDate" type="date" style="max-width:220px">
+      <div style="display:flex;gap:8px;max-width:420px"><input id="fDate" type="date"><input id="fPeriod" placeholder="교시 (예: 5교시)"></div>
     </div>
     <div class="box">
       <label>영상 (위에서부터 순서대로 재생돼요)</label>
@@ -149,7 +149,7 @@ function show(id){['home','edit','play'].forEach(s=>$(s).classList.toggle('hide'
 
 /* ---------- 링크로 주고받기 (영상 정보만 링크 안에 들어감) ---------- */
 async function pack(it){
-  const data=JSON.stringify({i:it.id,t:it.title,d:it.date,v:it.videos.map(v=>[v.u,v.n||'']),q:it.qr.on?[it.qr.url,it.qr.msg]:0});
+  const data=JSON.stringify({i:it.id,t:it.title,d:it.date,p:it.period||'',v:it.videos.map(v=>[v.u,v.n||'']),q:it.qr.on?[it.qr.url,it.qr.msg]:0});
   const s=new Blob([data]).stream().pipeThrough(new CompressionStream('deflate-raw'));
   const b=new Uint8Array(await new Response(s).arrayBuffer());
   let bin='';for(let i=0;i<b.length;i+=8192)bin+=String.fromCharCode(...b.subarray(i,i+8192));
@@ -159,7 +159,7 @@ async function unpack(str){
   const bin=atob(str.replace(/-/g,'+').replace(/_/g,'/'));const b=Uint8Array.from(bin,c=>c.charCodeAt(0));
   const s=new Blob([b]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
   const o=JSON.parse(await new Response(s).text());
-  return {id:o.i||uid(),title:o.t,date:o.d,videos:o.v.map(([u,n])=>({u,n})),qr:o.q?{on:true,url:o.q[0],msg:o.q[1]}:{on:false,url:'',msg:''},used:false};
+  return {id:o.i||uid(),title:o.t,date:o.d,period:o.p||'',videos:o.v.map(([u,n])=>({u,n})),qr:o.q?{on:true,url:o.q[0],msg:o.q[1]}:{on:false,url:'',msg:''},used:false};
 }
 async function copyLink(it){
   const url=location.origin+location.pathname+'#b='+await pack(it);
@@ -171,7 +171,7 @@ async function readHash(){
   history.replaceState(null,'',location.pathname);
   try{
     const it=await unpack(m[1]);const old=items.find(x=>x.id===it.id);
-    if(old){Object.assign(old,{title:it.title,date:it.date,videos:it.videos,qr:it.qr});toast('받은 방송으로 내용을 고쳤어요.')}
+    if(old){Object.assign(old,{title:it.title,date:it.date,period:it.period,videos:it.videos,qr:it.qr});toast('받은 방송으로 내용을 고쳤어요.')}
     else{items.push(it);toast('받은 방송을 목록에 추가했어요.')}
     save();render(it.id);
   }catch(e){toast('링크가 잘못됐어요. 다시 복사해 주세요.')}
@@ -181,13 +181,13 @@ async function readHash(){
 const DAYS='일월화수목금토';
 function render(hl){
   const hide=$('hideUsed').checked,t=today();
-  const list=items.filter(x=>!(hide&&x.used)).sort((a,b)=>(a.used-b.used)||(a.date||'9').localeCompare(b.date||'9'));
+  const list=items.filter(x=>!(hide&&x.used)).sort((a,b)=>(a.used-b.used)||(a.date||'9').localeCompare(b.date||'9')||(parseInt(a.period)||99)-(parseInt(b.period)||99));
   if(!list.length){$('cards').innerHTML=`<div class="empty">${items.length?'남은 방송이 없어요.':'아직 방송이 없어요.<br>[+ 새 방송 만들기]를 눌러 시작하세요.'}</div>`;return}
   $('cards').innerHTML=list.map(x=>{
     const d=x.date?new Date(x.date+'T00:00'):null;
     const tag=x.used?'<span class="tag t-used">사용함</span>':x.date===t?'<span class="tag t-today">오늘</span>':(x.date&&x.date<t?'<span class="tag t-past">날짜 지남</span>':'');
     return `<div class="card${x.used?' used':''}${x.id===hl?' hl':''}" data-id="${x.id}">
-      <div class="date">${d?`<b>${d.getMonth()+1}/${d.getDate()}</b><small>${d.getFullYear()} (${DAYS[d.getDay()]})</small>`:'<small>날짜 없음</small>'}</div>
+      <div class="date">${d?`<b>${d.getMonth()+1}/${d.getDate()}</b><small>${d.getFullYear()} (${DAYS[d.getDay()]})</small>`:'<small>날짜 없음</small>'}${x.period?`<small style="display:block;font-weight:700;color:#2f6bff">${esc(x.period)}</small>`:''}</div>
       <div class="info"><h3>${esc(x.title||'(제목 없음)')}${tag}</h3><p>영상 ${x.videos.length}편${x.qr.on?' · 끝나면 QR':''}</p></div>
       <div class="acts">
         <button class="main" data-a="play">▶ 방송</button>
@@ -226,7 +226,7 @@ $('fQrOn').addEventListener('change',()=>$('qrFields').classList.toggle('hide',!
 function openEdit(it){
   editing=it||null;
   $('editTitle').textContent=it?'방송 고치기':'새 방송 만들기';
-  $('fTitle').value=it?.title||'';$('fDate').value=it?.date||'';
+  $('fTitle').value=it?.title||'';$('fDate').value=it?.date||'';$('fPeriod').value=it?.period||'';
   $('vrows').innerHTML='';(it?.videos.length?it.videos:[{u:''},{u:''}]).forEach(v=>vrow(v));
   $('fQrOn').checked=!!it?.qr.on;$('fQrUrl').value=it?.qr.url||'';$('fQrMsg').value=it?.qr.msg||'';
   $('qrFields').classList.toggle('hide',!$('fQrOn').checked);
@@ -242,7 +242,7 @@ $('saveBtn').addEventListener('click',()=>{
   const bad=videos.find(v=>!ytId(v.u)&&!/^https?:\/\//.test(v.u));if(bad)return toast('주소를 확인해 주세요: '+bad.u.slice(0,40));
   const qr={on:$('fQrOn').checked,url:$('fQrUrl').value.trim(),msg:$('fQrMsg').value.trim()};
   if(qr.on&&!/^https?:\/\//.test(qr.url))return toast('QR 주소를 https://로 시작하게 넣어 주세요.');
-  const data={title,date:$('fDate').value,videos,qr};
+  const data={title,date:$('fDate').value,period:$('fPeriod').value.trim(),videos,qr};
   if(editing)Object.assign(editing,data);else items.push(editing={id:uid(),used:false,...data});
   save();show('home');render(editing.id);toast('저장했어요.');
 });
