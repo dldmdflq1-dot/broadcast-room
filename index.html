@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<title>방송반 영상 방송</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font:16px/1.5 "Malgun Gothic",sans-serif;background:#f3f4f8;color:#222}
+button{font:inherit;padding:8px 14px;border:0;border-radius:8px;background:#e4e7f2;color:#1d2a5c;font-weight:700;cursor:pointer}
+button:hover{filter:brightness(.95)}
+button.main{background:#2f6bff;color:#fff}
+button.warn{background:#ffe3e3;color:#b42318}
+input,textarea{font:inherit;padding:9px 11px;border:1px solid #c9cedb;border-radius:8px;width:100%;background:#fff}
+label{font-weight:700;display:block;margin:14px 0 6px}
+.hide{display:none!important}
+.top{background:#1d2a5c;color:#fff;padding:14px 22px;display:flex;align-items:center;gap:12px}
+.top h1{margin:0;font-size:22px;flex:1}
+.wrap{max-width:900px;margin:0 auto;padding:20px}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#222;color:#fff;padding:10px 18px;border-radius:8px;z-index:99}
+/* 목록 */
+.bar{display:flex;gap:10px;align-items:center;margin-bottom:14px;flex-wrap:wrap}
+.bar .sp{flex:1}
+.card{background:#fff;border-radius:12px;padding:14px 16px;margin-bottom:10px;display:flex;gap:14px;align-items:center;box-shadow:0 1px 3px #0001}
+.card.used{opacity:.55}
+.card.hl{outline:3px solid #ffd84d}
+.date{width:92px;text-align:center;flex:none}
+.date b{display:block;font-size:22px;color:#1d2a5c}
+.date small{color:#666}
+.info{flex:1;min-width:0}
+.info h3{margin:0 0 2px;font-size:18px}
+.info p{margin:0;color:#666;font-size:14px}
+.tag{display:inline-block;font-size:12px;padding:1px 8px;border-radius:99px;margin-left:6px;vertical-align:2px;font-weight:700}
+.t-today{background:#2f6bff;color:#fff}.t-used{background:#d9dce6;color:#444}.t-past{background:#ffe3e3;color:#b42318}
+.acts{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.acts button{padding:6px 10px;font-size:14px}
+.empty{text-align:center;color:#777;padding:50px 0}
+/* 편집 */
+.box{background:#fff;border-radius:12px;padding:6px 20px 20px;box-shadow:0 1px 3px #0001;margin-bottom:14px}
+.vrow{display:flex;gap:6px;align-items:center;margin-bottom:8px}
+.vrow .no{width:24px;font-weight:700;color:#1d2a5c;flex:none}
+.vrow .u{flex:3}.vrow .n{flex:2}
+.vrow button{padding:6px 9px;flex:none}
+.kind{font-size:12px;width:54px;text-align:center;flex:none;color:#666}
+.help{font-size:14px;color:#666;margin:4px 0 0}
+.chk{display:flex;gap:8px;align-items:center;font-weight:700;margin:14px 0 0}
+.chk input{width:auto}
+/* 재생 */
+#play{position:fixed;inset:0;background:#111;color:#eee;display:flex;flex-direction:column}
+#play header{padding:10px 18px;display:flex;align-items:center;gap:12px;background:#1d2a5c}
+#play header h1{font-size:20px;margin:0;flex:1;color:#fff}
+#play main{flex:1;display:flex;min-height:0}
+#stage{flex:1;position:relative;background:#000}
+#stage>*{position:absolute;inset:0;width:100%;height:100%;border:0}
+#cover{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;background:#1d2a5c;z-index:2;text-align:center;padding:20px}
+#cover b{font-size:32px}
+#cover button{font-size:24px;padding:16px 40px;background:#fff}
+#plist{width:300px;margin:0;padding:10px;list-style:none;overflow:auto;background:#1a1a1a}
+#plist li{padding:10px 12px;border-radius:6px;margin-bottom:6px;cursor:pointer;background:#262626}
+#plist li.on{background:#2f6bff;color:#fff}
+#qr{display:none;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:#f4f1ff;color:#222;z-index:3;text-align:center;padding:20px}
+#qr h2{margin:0;font-size:clamp(22px,3.2vw,40px);color:#3b2a8f}
+#qrimg{background:#fff;padding:14px;border-radius:12px;width:min(52vh,60vw);aspect-ratio:1}
+#qrimg svg{width:100%;height:100%;display:block}
+#qrclose{position:absolute;top:14px;right:14px;background:#3b2a8f;color:#fff;width:auto;height:auto;inset:14px 14px auto auto}
+#qrbtn{background:#ffd84d}
+@media(max-width:800px){#play main{flex-direction:column}#plist{width:auto;max-height:30vh}.card{flex-wrap:wrap}}
+</style>
+</head>
+<body>
+
+<!-- 목록 화면 -->
+<section id="home">
+  <div class="top"><h1>📺 방송반 영상 방송</h1><button class="main" id="newBtn">+ 새 방송 만들기</button></div>
+  <div class="wrap">
+    <div class="bar">
+      <span class="sp"></span>
+      <label class="chk" style="margin:0"><input type="checkbox" id="hideUsed"> 사용한 방송 숨기기</label>
+    </div>
+    <div id="cards"></div>
+    <p class="help">※ 방송 목록은 <b>이 컴퓨터의 이 브라우저</b>에만 저장돼요. 다른 컴퓨터로 옮기려면 [링크 복사]로 링크를 보내고, 그 컴퓨터에서 링크를 열면 목록에 자동으로 추가돼요.</p>
+  </div>
+</section>
+
+<!-- 만들기·고치기 화면 -->
+<section id="edit" class="hide">
+  <div class="top"><h1 id="editTitle">새 방송 만들기</h1><button id="cancelBtn">← 목록으로</button></div>
+  <div class="wrap">
+    <div class="box">
+      <label>방송 제목 (무슨 교육인지)</label>
+      <input id="fTitle" placeholder="예: 디지털 성폭력 예방 교육">
+      <label>방송 예정 날짜</label>
+      <input id="fDate" type="date" style="max-width:220px">
+    </div>
+    <div class="box">
+      <label>영상 (위에서부터 순서대로 재생돼요)</label>
+      <div id="vrows"></div>
+      <button id="addV">+ 영상 추가</button>
+      <p class="help">유튜브 주소는 그대로 붙여 넣으면 돼요. 다른 사이트 영상은 영상 위에서 오른쪽 클릭 → [동영상 주소 복사]로 얻은 <b>.mp4 주소</b>를 넣어 주세요. 이름은 비워 두면 유튜브 제목이 자동으로 들어가요.</p>
+    </div>
+    <div class="box">
+      <label class="chk"><input type="checkbox" id="fQrOn"> 영상이 다 끝나면 QR코드 보여 주기</label>
+      <div id="qrFields" class="hide">
+        <label>QR로 연결할 주소</label>
+        <input id="fQrUrl" placeholder="https://...">
+        <label>QR 화면 안내 문구</label>
+        <input id="fQrMsg" placeholder="예: 휴대폰으로 QR을 찍어 체험해 보세요">
+      </div>
+    </div>
+    <div class="bar"><span class="sp"></span><button id="cancelBtn2">취소</button><button class="main" id="saveBtn">저장</button></div>
+  </div>
+</section>
+
+<!-- 재생 화면 -->
+<section id="play" class="hide">
+  <header><h1 id="pTitle"></h1><button id="qrbtn">QR 보기</button><button id="fs">전체화면</button><button id="pBack">목록으로</button></header>
+  <main>
+    <div id="stage">
+      <div id="yt"></div>
+      <video id="vd" controls playsinline style="display:none"></video>
+      <div id="cover"><b id="coverMsg"></b><button id="go">▶ 시작</button></div>
+      <div id="qr">
+        <button id="qrclose">닫기 ✕</button>
+        <h2 id="qrMsg"></h2>
+        <div id="qrimg"></div>
+      </div>
+    </div>
+    <ol id="plist"></ol>
+  </main>
+</section>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
+<script src="https://www.youtube.com/iframe_api"></script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const KEY='broadcast-room-v1';
+let items=load();
+
+function load(){try{return JSON.parse(localStorage.getItem(KEY))||[]}catch(e){return[]}}
+function save(){localStorage.setItem(KEY,JSON.stringify(items))}
+function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,6)}
+function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function toast(m){const t=document.createElement('div');t.className='toast';t.textContent=m;document.body.append(t);setTimeout(()=>t.remove(),2600)}
+function today(){const d=new Date();return new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10)}
+function ytId(u){u=(u||'').trim();let m=u.match(/(?:youtube\.com\/(?:watch\?(?:.*&)?v=|embed\/|shorts\/|live\/)|youtu\.be\/)([\w-]{11})/);return m?m[1]:(/^[\w-]{11}$/.test(u)?u:null)}
+function show(id){['home','edit','play'].forEach(s=>$(s).classList.toggle('hide',s!==id))}
+
+/* ---------- 링크로 주고받기 (영상 정보만 링크 안에 들어감) ---------- */
+async function pack(it){
+  const data=JSON.stringify({i:it.id,t:it.title,d:it.date,v:it.videos.map(v=>[v.u,v.n||'']),q:it.qr.on?[it.qr.url,it.qr.msg]:0});
+  const s=new Blob([data]).stream().pipeThrough(new CompressionStream('deflate-raw'));
+  const b=new Uint8Array(await new Response(s).arrayBuffer());
+  let bin='';for(let i=0;i<b.length;i+=8192)bin+=String.fromCharCode(...b.subarray(i,i+8192));
+  return btoa(bin).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+}
+async function unpack(str){
+  const bin=atob(str.replace(/-/g,'+').replace(/_/g,'/'));const b=Uint8Array.from(bin,c=>c.charCodeAt(0));
+  const s=new Blob([b]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+  const o=JSON.parse(await new Response(s).text());
+  return {id:o.i||uid(),title:o.t,date:o.d,videos:o.v.map(([u,n])=>({u,n})),qr:o.q?{on:true,url:o.q[0],msg:o.q[1]}:{on:false,url:'',msg:''},used:false};
+}
+async function copyLink(it){
+  const url=location.origin+location.pathname+'#b='+await pack(it);
+  try{await navigator.clipboard.writeText(url);toast('링크를 복사했어요. 메신저에 붙여 넣어 보내세요.')}
+  catch(e){prompt('아래 링크를 복사하세요',url)}
+}
+async function readHash(){
+  const m=location.hash.match(/^#b=(.+)$/);if(!m)return;
+  history.replaceState(null,'',location.pathname);
+  try{
+    const it=await unpack(m[1]);const old=items.find(x=>x.id===it.id);
+    if(old){Object.assign(old,{title:it.title,date:it.date,videos:it.videos,qr:it.qr});toast('받은 방송으로 내용을 고쳤어요.')}
+    else{items.push(it);toast('받은 방송을 목록에 추가했어요.')}
+    save();render(it.id);
+  }catch(e){toast('링크가 잘못됐어요. 다시 복사해 주세요.')}
+}
+
+/* ---------- 목록 ---------- */
+const DAYS='일월화수목금토';
+function render(hl){
+  const hide=$('hideUsed').checked,t=today();
+  const list=items.filter(x=>!(hide&&x.used)).sort((a,b)=>(a.used-b.used)||(a.date||'9').localeCompare(b.date||'9'));
+  if(!list.length){$('cards').innerHTML=`<div class="empty">${items.length?'남은 방송이 없어요.':'아직 방송이 없어요.<br>[+ 새 방송 만들기]를 눌러 시작하세요.'}</div>`;return}
+  $('cards').innerHTML=list.map(x=>{
+    const d=x.date?new Date(x.date+'T00:00'):null;
+    const tag=x.used?'<span class="tag t-used">사용함</span>':x.date===t?'<span class="tag t-today">오늘</span>':(x.date&&x.date<t?'<span class="tag t-past">날짜 지남</span>':'');
+    return `<div class="card${x.used?' used':''}${x.id===hl?' hl':''}" data-id="${x.id}">
+      <div class="date">${d?`<b>${d.getMonth()+1}/${d.getDate()}</b><small>${d.getFullYear()} (${DAYS[d.getDay()]})</small>`:'<small>날짜 없음</small>'}</div>
+      <div class="info"><h3>${esc(x.title||'(제목 없음)')}${tag}</h3><p>영상 ${x.videos.length}편${x.qr.on?' · 끝나면 QR':''}</p></div>
+      <div class="acts">
+        <button class="main" data-a="play">▶ 방송</button>
+        <button data-a="edit">고치기</button>
+        <button data-a="link">링크 복사</button>
+        <button data-a="used">${x.used?'사용 취소':'사용함 표시'}</button>
+        <button class="warn" data-a="del">삭제</button>
+      </div></div>`}).join('');
+}
+$('cards').addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;
+  const it=items.find(x=>x.id===b.closest('.card').dataset.id);
+  ({play:()=>startPlay(it),edit:()=>openEdit(it),link:()=>copyLink(it),
+    used:()=>{it.used=!it.used;save();render()},
+    del:()=>{if(confirm(`'${it.title}' 방송을 목록에서 지울까요?`)){items=items.filter(x=>x!==it);save();render()}}})[b.dataset.a]();
+});
+$('hideUsed').addEventListener('change',()=>render());
+
+/* ---------- 만들기·고치기 ---------- */
+let editing=null;
+function vrow(v={u:'',n:''}){
+  const r=document.createElement('div');r.className='vrow';
+  r.innerHTML=`<span class="no"></span><input class="u" placeholder="영상 주소 (유튜브 또는 .mp4)"><span class="kind"></span><input class="n" placeholder="이름 (비워도 돼요)">
+    <button data-a="up" title="위로">▲</button><button data-a="down" title="아래로">▼</button><button class="warn" data-a="x" title="빼기">✕</button>`;
+  r.querySelector('.u').value=v.u;r.querySelector('.n').value=v.n||'';
+  $('vrows').append(r);kinds();
+}
+function kinds(){[...$('vrows').children].forEach((r,i)=>{r.querySelector('.no').textContent=i+1;const u=r.querySelector('.u').value.trim();
+  r.querySelector('.kind').textContent=!u?'':ytId(u)?'유튜브':/^https?:\/\//.test(u)?'영상 파일':'❓ 확인'})}
+$('vrows').addEventListener('input',kinds);
+$('vrows').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const r=b.closest('.vrow');
+  if(b.dataset.a==='x')r.remove();if(b.dataset.a==='up'&&r.previousElementSibling)r.after(r.previousElementSibling);
+  if(b.dataset.a==='down'&&r.nextElementSibling)r.before(r.nextElementSibling);kinds()});
+$('addV').addEventListener('click',()=>vrow());
+$('fQrOn').addEventListener('change',()=>$('qrFields').classList.toggle('hide',!$('fQrOn').checked));
+function openEdit(it){
+  editing=it||null;
+  $('editTitle').textContent=it?'방송 고치기':'새 방송 만들기';
+  $('fTitle').value=it?.title||'';$('fDate').value=it?.date||'';
+  $('vrows').innerHTML='';(it?.videos.length?it.videos:[{u:''},{u:''}]).forEach(v=>vrow(v));
+  $('fQrOn').checked=!!it?.qr.on;$('fQrUrl').value=it?.qr.url||'';$('fQrMsg').value=it?.qr.msg||'';
+  $('qrFields').classList.toggle('hide',!$('fQrOn').checked);
+  show('edit');scrollTo(0,0);
+}
+$('newBtn').addEventListener('click',()=>openEdit());
+$('cancelBtn').onclick=$('cancelBtn2').onclick=()=>{show('home');render()};
+$('saveBtn').addEventListener('click',()=>{
+  const title=$('fTitle').value.trim();
+  const videos=[...$('vrows').children].map(r=>({u:r.querySelector('.u').value.trim(),n:r.querySelector('.n').value.trim()})).filter(v=>v.u);
+  if(!title)return toast('방송 제목을 써 주세요.');
+  if(!videos.length)return toast('영상 주소를 하나 이상 넣어 주세요.');
+  const bad=videos.find(v=>!ytId(v.u)&&!/^https?:\/\//.test(v.u));if(bad)return toast('주소를 확인해 주세요: '+bad.u.slice(0,40));
+  const qr={on:$('fQrOn').checked,url:$('fQrUrl').value.trim(),msg:$('fQrMsg').value.trim()};
+  if(qr.on&&!/^https?:\/\//.test(qr.url))return toast('QR 주소를 https://로 시작하게 넣어 주세요.');
+  const data={title,date:$('fDate').value,videos,qr};
+  if(editing)Object.assign(editing,data);else items.push(editing={id:uid(),used:false,...data});
+  save();show('home');render(editing.id);toast('저장했어요.');
+});
+
+/* ---------- 재생 ---------- */
+let P=null,cur=-1,player=null,ready=false;
+const vd=$('vd'),cover=$('cover'),qr=$('qr');
+window.onYouTubeIframeAPIReady=()=>{player=new YT.Player('yt',{width:'100%',height:'100%',playerVars:{rel:0,playsinline:1},
+  events:{onReady:()=>{ready=true},onStateChange:e=>{
+    if(e.data===1&&P&&P.videos[cur]&&!P.videos[cur].n){const t=player.getVideoData().title;if(t){P.videos[cur].n=t;save();plist()}}
+    if(e.data===0&&P&&ytId(P.videos[cur]?.u))next()}}})};
+function plist(){$('plist').innerHTML=P.videos.map((v,i)=>`<li data-i="${i}" class="${i===cur?'on':''}">${i+1}. ${esc(v.n||(ytId(v.u)?'유튜브 영상':'영상 파일'))}</li>`).join('')}
+function startPlay(it){
+  P=it;cur=-1;$('pTitle').textContent=it.title;$('qrbtn').classList.toggle('hide',!it.qr.on);
+  $('coverMsg').innerHTML=`${esc(it.title)}<br><small style="font-size:20px;font-weight:400">영상 ${it.videos.length}편을 순서대로 재생합니다</small>`;$('go').textContent='▶ 시작';
+  $('qrimg').innerHTML='';qr.style.display='none';cover.style.display='flex';plist();show('play');
+}
+function stopAll(){vd.pause();if(ready)player.stopVideo()}
+function play(i){
+  if(i>=P.videos.length){
+    stopAll();P.used=true;save();
+    $('coverMsg').innerHTML='모든 영상이 끝났습니다<br><small style="font-size:18px;font-weight:400">목록에 \'사용함\'으로 표시했어요</small>';$('go').textContent='↺ 처음부터';
+    cover.style.display='flex';cur=-1;plist();if(P.qr.on)showQR();return}
+  cur=i;plist();cover.style.display='none';qr.style.display='none';
+  const v=P.videos[i],id=ytId(v.u);
+  if(id){vd.pause();vd.style.display='none';$('yt').style.display='block';
+    if(ready)player.loadVideoById(id);else setTimeout(()=>play(i),500)}
+  else{if(ready)player.stopVideo();$('yt').style.display='none';vd.style.display='block';vd.src=v.u;vd.play().catch(()=>{})}
+}
+function next(){play(cur+1)}
+function showQR(){
+  if(!$('qrimg').firstChild&&window.qrcode){const q=qrcode(0,'M');q.addData(P.qr.url);q.make();$('qrimg').innerHTML=q.createSvgTag({cellSize:8,margin:0,scalable:true})}
+  $('qrMsg').textContent=P.qr.msg||'휴대폰으로 QR을 찍어 보세요';
+  if(cur>=0){if(ytId(P.videos[cur].u)&&ready)player.pauseVideo();else vd.pause()}
+  qr.style.display='flex';
+}
+vd.addEventListener('ended',next);
+vd.addEventListener('error',()=>{if(cur>=0&&!ytId(P.videos[cur].u))toast('이 영상 파일을 열 수 없어요. 주소를 확인해 주세요.')});
+$('plist').addEventListener('click',e=>{const li=e.target.closest('li');if(li)play(+li.dataset.i)});
+$('go').addEventListener('click',()=>play(0));
+$('qrbtn').addEventListener('click',showQR);
+$('qrclose').addEventListener('click',()=>{qr.style.display='none'});
+$('fs').addEventListener('click',()=>{document.fullscreenElement?document.exitFullscreen():$('stage').requestFullscreen().catch(()=>{})});
+$('pBack').addEventListener('click',()=>{stopAll();if(document.fullscreenElement)document.exitFullscreen();show('home');render(P.id)});
+
+render();readHash();addEventListener('hashchange',readHash);
+}
+</script>
+</body>
+</html>
